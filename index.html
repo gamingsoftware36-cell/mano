@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ManoMarghadasha — Luxury Hotel Booking</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+  :root{--accent:#8b5cf6;--accent2:#06b6d4;--bg:#0f1724;--card:#0b1220;--muted:#7b8794;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,Arial;background:linear-gradient(180deg,#061226 0%, #07102a 100%);color:#e6eef8;-webkit-font-smoothing:antialiased;}
+  header{display:flex;justify-content:space-between;align-items:center;padding:20px 28px;background:rgba(0,0,0,0.5);}
+  .logo{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;color:white}
+  .tag{color:var(--muted);font-size:14px}
+  .container{display:flex;flex-wrap:wrap;max-width:1200px;margin:20px auto;padding:0 10px;gap:18px;}
+  .main{flex:2;min-width:300px;}
+  .aside{flex:1;min-width:280px;display:flex;flex-direction:column;gap:14px;}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:16px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 10px 30px rgba(2,6,23,0.6);}
+  input,select,button{padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:transparent;color:inherit;font-size:14px;}
+  input::placeholder{color:#9aa6bd;}
+  .button-primary{background:linear-gradient(90deg,var(--accent),var(--accent2));border:none;color:white;padding:12px 16px;border-radius:10px;font-weight:600;cursor:pointer;}
+  .hotel{margin-top:16px;background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 8px 20px rgba(2,6,23,0.6);}
+  .hotel img{width:100%;height:200px;object-fit:cover;}
+  .hotel-body{padding:12px;}
+  .hotel-title{font-weight:700;font-size:16px;}
+  .hotel-meta{color:var(--muted);font-size:13px;margin-top:4px;}
+  .hotel-row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;}
+  .ai-box{display:flex;flex-direction:column;height:360px;}
+  .ai-messages{flex:1;overflow:auto;padding:8px;border-radius:8px;background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.005));margin-top:8px;}
+  .msg{margin:6px 0;padding:10px;border-radius:10px;max-width:85%;}
+  .user{align-self:flex-end;background:linear-gradient(90deg,var(--accent),var(--accent2));color:white;}
+  .bot{align-self:flex-start;background:rgba(255,255,255,0.03);color:#dbeafe;}
+  #map{height:300px;margin-top:16px;border-radius:12px;}
+  footer{text-align:center;color:var(--muted);margin-top:26px;}
+  .socials{display:flex;gap:10px;margin-top:10px;}
+  .socials a{color:white;text-decoration:none;font-weight:600;}
+</style>
+</head>
+<body>
+
+<header>
+  <div><span class="logo">ManoMarghadasha</span><div class="tag">Luxury Hotel Booking & AI Concierge</div></div>
+</header>
+
+<div class="container">
+  <div class="main">
+    <div class="card">
+      <div style="font-weight:700;font-size:18px;margin-bottom:10px;">Search Hotels</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <input id="searchInput" placeholder="City, hotel, country..." style="flex:1">
+        <button id="searchBtn" class="button-primary">Search</button>
+      </div>
+    </div>
+
+    <div id="hotels"></div>
+
+    <div id="map" class="card"></div>
+
+    <div class="card" style="margin-top:16px;">
+      <div style="font-weight:700;margin-bottom:8px;">Follow Us / Blog</div>
+      <div class="socials">
+        <a href="#" target="_blank">Instagram</a>
+        <a href="#" target="_blank">X</a>
+        <a href="#" target="_blank">YouTube</a>
+        <a href="#" target="_blank">Facebook</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="aside">
+    <div class="card ai-box">
+      <div style="font-weight:700;">ManoMarghadasha AI Concierge</div>
+      <div class="ai-messages" id="aiMessages"></div>
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <input id="aiInput" placeholder="Ask about hotels, itineraries, currency..." style="flex:1">
+        <button id="aiSend" class="button-primary">Ask</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:700;margin-bottom:8px;">Booking Cart</div>
+      <div id="cart"></div>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 ManoMarghadasha — Luxury hotel bookings</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const hotelsData = [
+  {id:'h1',name:'The Grand Aurora',city:'Paris',lat:48.8566,lon:2.3522,stars:5,price:420,images:['https://picsum.photos/seed/grand1/400/250','https://picsum.photos/seed/grand2/400/250'],reviews:[{user:'Alice',stars:5,text:'Amazing stay!'},{user:'Bob',stars:4,text:'Great service.'}]},
+  {id:'h2',name:'Azure Palace',city:'Tokyo',lat:35.6895,lon:139.6917,stars:5,price:350,images:['https://picsum.photos/seed/azure1/400/250','https://picsum.photos/seed/azure2/400/250'],reviews:[{user:'Charlie',stars:5,text:'Loved the view.'}]},
+  {id:'h3',name:'Opulence Suites',city:'New York',lat:40.7128,lon:-74.006,stars:4,price:190,images:['https://picsum.photos/seed/opulence1/400/250'],reviews:[{user:'Dana',stars:4,text:'Very comfortable.'}]},
+  {id:'h4',name:'Heritage Manor',city:'Dubai',lat:25.276,lon:55.296,stars:4,price:160,images:['https://picsum.photos/seed/heritage1/400/250'],reviews:[{user:'Eli',stars:4,text:'Cultural ambiance!'}]}
+];
+
+let cart = [];
+const aiMessages = document.getElementById('aiMessages');
+const hotelsDiv = document.getElementById('hotels');
+const map = L.map('map').setView([20,0],2);
+let tileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri World Imagery'}).addTo(map);
+
+function showHotels(list){
+  hotelsDiv.innerHTML='';
+  list.forEach(h=>{
+    const div=document.createElement('div');div.className='hotel';
+    const imgSrc=h.images[0]||'https://picsum.photos/400/250';
+    div.innerHTML=`<img src="${imgSrc}"><div class="hotel-body">
+      <div class="hotel-title">${h.name}</div>
+      <div class="hotel-meta">${h.city} • ${h.stars}★ • ${h.price} USD</div>
+      <div style="margin-top:6px;">${h.reviews[0]?'"'+h.reviews[0].text+'"':'No reviews yet'}</div>
+      <div class="hotel-row">
+        <button class="button-primary" onclick="addToCart('${h.id}')">Reserve</button>
+        <button class="button-primary" onclick="showDetails('${h.id}')">Details</button>
+      </div>
+    </div>`;
+    hotelsDiv.appendChild(div);
+  });
+}
+
+function addToCart(id){
+  const hotel=hotelsData.find(h=>h.id===id);
+  if(hotel){cart.push(hotel);renderCart();pushAI('bot',`Added ${hotel.name} to your booking cart.`);}
+}
+
+function renderCart(){
+  const c=document.getElementById('cart');c.innerHTML='';
+  if(!cart.length){c.innerHTML='<div>No bookings yet.</div>';return;}
+  cart.forEach(h=>{
+    const div=document.createElement('div');div.innerHTML=`${h.name} • ${h.city} • ${h.price} USD`;c.appendChild(div);
+  });
+}
+
+function showDetails(id){
+  const h=hotelsData.find(x=>x.id===id);
+  if(!h)return;
+  const imgs=h.images.map(u=>`<img src="${u}" style="width:48%;margin:1% 1%;">`).join('');
+  alert(`${h.name}\n${h.city}\n${h.stars}★\n${h.price} USD\nReviews: ${h.reviews.map(r=>r.user+': '+r.text).join('; ')}\nImages in console`);
+  console.log('Hotel images:',imgs);
+  map.setView([h.lat,h.lon],13);
+  L.marker([h.lat,h.lon]).addTo(map).bindPopup(h.name).openPopup();
+}
+
+document.getElementById('searchBtn').addEventListener('click',()=>{
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const filtered=hotelsData.filter(h=>h.name.toLowerCase().includes(q)||h.city.toLowerCase().includes(q));
+  showHotels(filtered.length?filtered:hotelsData);
+  if(filtered[0])map.setView([filtered[0].lat,filtered[0].lon],6);
+});
+
+function pushAI(who,msg){const d=document.createElement('div');d.className='msg '+(who==='user'?'user':'bot');d.textContent=msg;aiMessages.appendChild(d);aiMessages.scrollTop=aiMessages.scrollHeight;}
+function aiAnswer(q){
+  const s=q.toLowerCase();
+  if(s.includes('recommend')){
+    const city=s.split('in ')[1]?.split(' ')[0]||'';
+    const filtered=hotelsData.filter(h=>h.city.toLowerCase().includes(city));
+    if(filtered.length)return pushAI('bot','Here are top hotels in '+city+': '+filtered.map(h=>h.name).join(', '));
+    return pushAI('bot','No hotels found in '+city);
+  }
+  if(s.includes('reviews for')){
+    const name=q.split('reviews for ')[1];
+    const h=hotelsData.find(h=>h.name.toLowerCase().includes(name.toLowerCase()));
+    if(h)return pushAI('bot','Reviews for '+h.name+': '+h.reviews.map(r=>r.user+'('+r.stars+'★): '+r.text).join('; '));
+    return pushAI('bot','Hotel not found.');
+  }
+  if(s.includes('book')){
+    const name=q.split('book ')[1];
+    const h=hotelsData.find(h=>h.name.toLowerCase().includes(name.toLowerCase()));
+    if(h){addToCart(h.id);return;}
+    return pushAI('bot','Hotel not found.');
+  }
+  if(s.includes('convert')){
+    const m=s.match(/convert\s+(\d+)\s+(\w+)\s+to\s+(\w+)/);
+    if(m){const amt=parseFloat(m[1]);const from=m[2].toUpperCase();const to=m[3].toUpperCase();const rates={USD:1,EUR:0.92,INR:83.5,GBP:0.79};const conv=(amt*(rates[to]||1)/(rates[from]||1)).toFixed(2);return pushAI('bot',`${amt} ${from} ≈ ${conv} ${to}`);}
+  }
+  if(s.includes('satellite map')){tileLayer.setUrl('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');return pushAI('bot','Satellite view activated.');}
+  return pushAI('bot','I am ManoMarghadasha, your luxury concierge. Ask me for hotels, reviews, bookings, or conversions.');
+}
+
+document.getElementById('aiSend').addEventListener('click',()=>{
+  const v=document.getElementById('aiInput').value.trim();
+  if(!v)return;
+  pushAI('user',v);aiAnswer(v);document.getElementById('aiInput').value='';
+});
+
+document.getElementById('aiInput').addEventListener('keypress',e=>{if(e.key==='Enter'){document.getElementById('aiSend').click();}});
+
+// Init
+showHotels(hotelsData);
+pushAI('bot','Hello — I am ManoMarghadasha, your luxury travel concierge. Ask me about hotels, itineraries, bookings, reviews, or currency conversions.');
+renderCart();
+</script>
+
+</body>
+</html>
